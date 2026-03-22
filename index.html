@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a1628">
+<title>Địa Chính – Bản Đồ Thửa Đất</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0a1628;overflow:hidden;touch-action:manipulation;}
+#map{width:100vw;height:100vh;background:#0d2137;}
+
+/* ── TOPBAR ── */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:1000;
+  background:linear-gradient(135deg,rgba(10,22,40,.97),rgba(8,18,35,.97));
+  backdrop-filter:blur(12px);display:flex;align-items:center;gap:8px;padding:8px 12px;
+  border-bottom:1px solid rgba(79,195,247,.2);box-shadow:0 3px 20px rgba(0,0,0,.6);min-height:48px;}
+.topbar-icon{font-size:20px;flex-shrink:0;}
+.topbar-text{flex:1;min-width:0;}
+.topbar-title{font-size:13px;font-weight:700;color:#e0f4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.topbar-sub{font-size:10px;color:#4a8fb5;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.map-btn{background:rgba(79,195,247,.12);border:1px solid rgba(79,195,247,.25);color:#4fc3f7;border-radius:8px;padding:5px 9px;font-size:10px;cursor:pointer;white-space:nowrap;flex-shrink:0;}
+
+/* ── SEARCH ── */
+.searchbar{position:fixed;top:50px;left:8px;right:8px;z-index:999;display:flex;gap:7px;}
+.search-wrap{flex:1;display:flex;align-items:center;background:rgba(10,22,40,.93);border:1px solid rgba(79,195,247,.25);border-radius:11px;padding:0 11px;backdrop-filter:blur(10px);}
+.search-wrap span{font-size:13px;margin-right:5px;}
+.search-input{flex:1;background:none;border:none;outline:none;color:#e0f4ff;font-size:12px;padding:8px 0;}
+.search-input::placeholder{color:#3d7a9b;}
+.search-go{background:linear-gradient(135deg,#0d47a1,#1565c0);border:none;border-radius:10px;color:white;padding:8px 13px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;}
+
+/* ── GPS BANNER ── */
+.gps-banner{position:fixed;top:92px;left:8px;right:8px;z-index:998;
+  background:linear-gradient(135deg,rgba(27,94,32,.95),rgba(46,125,50,.95));
+  border:1px solid rgba(76,175,80,.4);border-radius:12px;padding:8px 14px;
+  display:none;align-items:center;gap:10px;box-shadow:0 4px 18px rgba(0,0,0,.5);}
+.gps-banner.show{display:flex;}
+.gps-dot{width:10px;height:10px;background:#66bb6a;border-radius:50%;flex-shrink:0;
+  box-shadow:0 0 0 3px rgba(102,187,106,.3);animation:gpsPulse 1.5s ease-in-out infinite;}
+@keyframes gpsPulse{0%,100%{box-shadow:0 0 0 3px rgba(102,187,106,.3);}50%{box-shadow:0 0 0 7px rgba(102,187,106,.1);}}
+.gps-text{flex:1;min-width:0;}
+.gps-main{font-size:11px;font-weight:700;color:#e8f5e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gps-sub{font-size:10px;color:#a5d6a7;margin-top:1px;}
+.gps-off-btn{background:rgba(255,255,255,.15);border:none;color:white;border-radius:8px;padding:4px 9px;font-size:10px;cursor:pointer;flex-shrink:0;}
+
+/* ── FABs ── */
+.fabs{position:fixed;right:10px;bottom:80px;z-index:1000;display:flex;flex-direction:column;gap:9px;align-items:center;}
+.fab{width:50px;height:50px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:21px;
+  box-shadow:0 4px 18px rgba(0,0,0,.55);transition:transform .12s;-webkit-touch-callout:none;user-select:none;}
+.fab:active{transform:scale(.86);}
+.fab.active{box-shadow:0 0 0 3px #4fc3f7,0 4px 14px rgba(0,0,0,.5);}
+.fab-file{background:linear-gradient(135deg,#4a148c,#7b1fa2);}
+.fab-gps{background:linear-gradient(135deg,#1b5e20,#388e3c);}
+.fab-gps.gps-on{background:linear-gradient(135deg,#388e3c,#66bb6a);box-shadow:0 0 0 3px rgba(102,187,106,.5),0 4px 14px rgba(0,0,0,.5);}
+.fab-measure{background:linear-gradient(135deg,#0d47a1,#1976d2);}
+.fab-corner{background:linear-gradient(135deg,#e65100,#f57c00);}
+.fab-corner.active{box-shadow:0 0 0 3px #ffb74d,0 4px 14px rgba(0,0,0,.5);}
+.fab-layers{background:linear-gradient(135deg,#37474f,#546e7a);}
+.fab-zi{background:rgba(20,40,70,.9);border:1px solid rgba(79,195,247,.2);color:#4fc3f7;font-size:20px;font-weight:700;}
+.fab-zo{background:rgba(20,40,70,.9);border:1px solid rgba(79,195,247,.2);color:#4fc3f7;font-size:20px;font-weight:700;}
+
+/* ── LAYER MENU ── */
+.layer-menu{position:fixed;right:68px;bottom:200px;z-index:1002;background:rgba(8,18,35,.97);border:1px solid rgba(79,195,247,.25);border-radius:14px;padding:8px;display:none;flex-direction:column;gap:3px;min-width:175px;box-shadow:0 8px 35px rgba(0,0,0,.7);}
+.layer-menu.open{display:flex;}
+.layer-opt{padding:9px 12px;border-radius:9px;border:1px solid transparent;color:#c5dff0;font-size:12px;cursor:pointer;background:none;text-align:left;display:flex;align-items:center;gap:8px;}
+.layer-opt.active{background:rgba(79,195,247,.12);border-color:rgba(79,195,247,.25);color:#4fc3f7;font-weight:600;}
+.ldot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.layer-sep{height:1px;background:rgba(255,255,255,.07);margin:3px 4px;}
+.layer-lbl{font-size:10px;color:#3d7a9b;padding:2px 12px;}
+
+/* ── BOTTOM BAR ── */
+.bottombar{position:fixed;bottom:0;left:0;right:0;z-index:1000;background:rgba(8,18,35,.95);backdrop-filter:blur(10px);border-top:1px solid rgba(79,195,247,.15);padding:7px 13px 10px;display:flex;align-items:center;gap:8px;min-height:46px;}
+.coord-box{flex:1;min-width:0;}
+.coord-main{font-size:11px;color:#4fc3f7;font-weight:600;font-family:monospace;}
+.coord-sub{font-size:9px;color:#3d7a9b;margin-top:1px;}
+.zoom-badge{background:rgba(79,195,247,.1);border:1px solid rgba(79,195,247,.2);border-radius:8px;padding:3px 8px;font-size:10px;color:#4fc3f7;flex-shrink:0;}
+
+/* ── INFO PANEL ── */
+.info-panel{position:fixed;bottom:46px;left:6px;right:6px;z-index:1001;
+  background:rgba(8,18,35,.98);border:1px solid rgba(79,195,247,.25);border-radius:18px;
+  padding:0;color:#e0f4ff;max-height:70vh;
+  transform:translateY(115%);transition:transform .28s cubic-bezier(.34,1.4,.64,1);
+  box-shadow:0 -8px 40px rgba(0,0,0,.75);overflow:hidden;display:flex;flex-direction:column;}
+.info-panel.open{transform:translateY(0);}
+.info-header{padding:14px 14px 10px;border-bottom:1px solid rgba(79,195,247,.1);flex-shrink:0;}
+.info-hdr-row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+.info-title{font-size:14px;font-weight:700;color:#4fc3f7;flex:1;line-height:1.3;}
+.info-close{background:rgba(79,195,247,.12);border:1px solid rgba(79,195,247,.2);color:#4fc3f7;width:26px;height:26px;border-radius:50%;font-size:13px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+
+/* Tabs */
+.info-tabs{display:flex;gap:4px;}
+.tab-btn{flex:1;padding:7px 4px;border:1px solid rgba(79,195,247,.15);border-radius:9px;background:none;color:#4a8fb5;font-size:11px;cursor:pointer;font-weight:600;text-align:center;}
+.tab-btn.active{background:rgba(79,195,247,.15);border-color:rgba(79,195,247,.35);color:#4fc3f7;}
+
+.info-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px;}
+
+/* Cards */
+.info-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.info-card{background:rgba(79,195,247,.07);border:1px solid rgba(79,195,247,.15);border-radius:10px;padding:9px;text-align:center;}
+.ic-val{font-size:15px;font-weight:700;color:#4fc3f7;}
+.ic-lbl{font-size:9px;color:#4a8fb5;margin-top:2px;}
+.info-card.full{grid-column:1/-1;background:linear-gradient(135deg,rgba(79,195,247,.1),rgba(21,101,192,.12));}
+.ic-val-lg{font-size:18px;font-weight:800;color:#4fc3f7;}
+
+/* Side table */
+.side-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:4px;}
+.side-table th{color:#4a8fb5;font-weight:600;padding:5px 6px;text-align:left;border-bottom:1px solid rgba(79,195,247,.15);font-size:10px;}
+.side-table td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.05);color:#e0f4ff;vertical-align:middle;}
+.side-table tr:last-child td{border:none;}
+.side-table tr:hover td{background:rgba(79,195,247,.05);}
+.side-num{color:#4a8fb5;font-size:10px;font-weight:600;}
+.side-len{color:#4fc3f7;font-weight:700;}
+.side-az{color:#ffb74d;font-weight:600;}
+.side-ang{color:#a5d6a7;font-weight:600;}
+.compass-chip{display:inline-block;background:rgba(255,183,77,.15);border:1px solid rgba(255,183,77,.3);border-radius:6px;padding:1px 5px;font-size:9px;color:#ffb74d;margin-left:4px;}
+
+/* Coord list */
+.coord-list{font-size:10px;color:#c5dff0;line-height:1.8;font-family:monospace;}
+.coord-item{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05);}
+.coord-item:last-child{border:none;}
+.coord-idx{color:#4a8fb5;width:20px;flex-shrink:0;}
+.coord-val{color:#e0f4ff;}
+
+/* Info row */
+.info-row{display:flex;justify-content:space-between;align-items:flex-start;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06);gap:8px;}
+.info-row:last-child{border:none;}
+.info-k{font-size:11px;color:#4a8fb5;flex-shrink:0;}
+.info-v{font-size:11px;color:#e0f4ff;font-weight:600;text-align:right;}
+
+/* ── TOAST ── */
+.toast{position:fixed;top:105px;left:50%;transform:translateX(-50%);z-index:2000;background:rgba(8,18,35,.96);color:#e0f4ff;padding:8px 17px;border-radius:25px;font-size:12px;border:1px solid rgba(79,195,247,.25);pointer-events:none;opacity:0;transition:opacity .2s;max-width:88vw;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 20px rgba(0,0,0,.55);}
+.toast.show{opacity:1;}
+
+/* ── MEASURE ── */
+.measure-bar{position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:1500;background:linear-gradient(135deg,rgba(13,71,161,.97),rgba(21,101,192,.97));color:white;padding:9px 18px;border-radius:22px;font-size:12px;font-weight:600;border:1px solid rgba(79,195,247,.35);box-shadow:0 4px 20px rgba(0,0,0,.55);display:none;text-align:center;white-space:nowrap;}
+.measure-bar.show{display:block;}
+
+/* ── EDGE LABELS on map ── */
+.edge-label{background:rgba(8,18,35,.88)!important;border:1px solid rgba(79,195,247,.4)!important;color:#4fc3f7!important;font-size:10px!important;font-weight:700!important;padding:2px 5px!important;border-radius:5px!important;white-space:nowrap!important;box-shadow:0 2px 8px rgba(0,0,0,.5)!important;}
+.vertex-label{background:rgba(255,183,77,.9)!important;border:none!important;color:#0a1628!important;font-size:9px!important;font-weight:700!important;padding:1px 4px!important;border-radius:4px!important;}
+
+/* ── LOADING ── */
+.loading{position:fixed;inset:0;background:rgba(8,18,35,.95);z-index:3000;display:none;flex-direction:column;align-items:center;justify-content:center;color:#e0f4ff;}
+.loading.show{display:flex;}
+.spinner{width:52px;height:52px;border:4px solid rgba(79,195,247,.15);border-top-color:#4fc3f7;border-radius:50%;animation:spin .65s linear infinite;margin-bottom:18px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-title{font-size:14px;font-weight:600;margin-bottom:6px;}
+.loading-sub{font-size:11px;color:#4a8fb5;text-align:center;}
+.loading-prog{width:220px;height:5px;background:rgba(255,255,255,.1);border-radius:10px;margin-top:14px;overflow:hidden;}
+.lp-bar{height:100%;background:linear-gradient(90deg,#1565c0,#4fc3f7);width:0%;transition:width .4s;border-radius:10px;}
+
+/* ── WELCOME ── */
+.welcome{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:rgba(255,255,255,.6);z-index:100;pointer-events:none;padding:24px;max-width:320px;}
+.welcome-icon{font-size:68px;margin-bottom:14px;filter:drop-shadow(0 0 18px rgba(79,195,247,.35));}
+.welcome-h{font-size:19px;font-weight:700;color:rgba(255,255,255,.85);margin-bottom:8px;}
+.welcome-box{margin-top:16px;background:rgba(79,195,247,.08);border:1px solid rgba(79,195,247,.18);border-radius:12px;padding:12px 16px;font-size:11px;color:#4a8fb5;line-height:2;text-align:left;}
+
+/* Leaflet */
+.leaflet-control-attribution,.leaflet-control-zoom{display:none!important;}
+.leaflet-popup-content-wrapper{background:rgba(8,18,35,.97)!important;border:1px solid rgba(79,195,247,.25)!important;border-radius:14px!important;color:#e0f4ff!important;box-shadow:0 8px 30px rgba(0,0,0,.6)!important;}
+.leaflet-popup-tip{background:rgba(8,18,35,.97)!important;}
+.leaflet-popup-close-button{color:#4a8fb5!important;}
+.leaflet-tooltip{background:none!important;border:none!important;box-shadow:none!important;padding:0!important;}
+</style>
+</head>
+<body>
+
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  <div class="loading-title" id="loadTitle">Đang xử lý...</div>
+  <div class="loading-sub" id="loadSub"></div>
+  <div class="loading-prog"><div class="lp-bar" id="lpBar"></div></div>
+</div>
+
+<div id="map"></div>
+
+<div class="welcome" id="welcome">
+  <div class="welcome-icon">🏚️</div>
+  <div class="welcome-h">Bản Đồ Địa Chính</div>
+  <div class="welcome-box">
+    📁 Nút <strong>tím</strong> — Tải file GeoJSON / KML / KMZ<br>
+    📍 Nút <strong>xanh lá</strong> — Bật / tắt định vị GPS<br>
+    📐 Nút <strong>xanh dương</strong> — Đo khoảng cách & diện tích<br>
+    📏 Nút <strong>cam</strong> — Xem cạnh & góc thửa đất<br>
+    🔍 Tìm kiếm theo số thửa / tờ bản đồ
+  </div>
+</div>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="topbar-icon">🏚️</div>
+  <div class="topbar-text">
+    <div class="topbar-title" id="topTitle">Bản Đồ Địa Chính</div>
+    <div class="topbar-sub" id="topSub">Tải file để bắt đầu</div>
+  </div>
+  <button class="map-btn" id="basemapBtn" onclick="nextBasemap()">🛰️ Hybrid</button>
+</div>
+
+<!-- Search -->
+<div class="searchbar">
+  <div class="search-wrap">
+    <span>🔍</span>
+    <input class="search-input" id="searchIn" placeholder="Số thửa / tờ bản đồ..." type="search" autocomplete="off"/>
+  </div>
+  <button class="search-go" onclick="doSearch()">Tìm</button>
+</div>
+
+<!-- GPS Banner -->
+<div class="gps-banner" id="gpsBanner">
+  <div class="gps-dot"></div>
+  <div class="gps-text">
+    <div class="gps-main" id="gpsMain">Đang định vị...</div>
+    <div class="gps-sub" id="gpsSub">GPS đang bật</div>
+  </div>
+  <button class="gps-off-btn" onclick="stopGPS()">Tắt GPS</button>
+</div>
+
+<!-- FABs -->
+<div class="fabs">
+  <button class="fab fab-file" title="Tải file" onclick="document.getElementById('fi').click()">📁</button>
+  <button class="fab fab-gps" id="fabGPS" title="GPS định vị" onclick="toggleGPS()">📍</button>
+  <button class="fab fab-measure" id="fabMeasure" title="Đo khoảng cách" onclick="toggleMeasure()">📐</button>
+  <button class="fab fab-corner" id="fabCorner" title="Cạnh & góc thửa" onclick="toggleCornerMode()">📏</button>
+  <button class="fab fab-layers" onclick="toggleLayers()">🗂️</button>
+  <button class="fab fab-zi" onclick="map.zoomIn()">+</button>
+  <button class="fab fab-zo" onclick="map.zoomOut()">−</button>
+</div>
+
+<!-- Layer menu -->
+<div class="layer-menu" id="layerMenu">
+  <button class="layer-opt active" data-i="0" onclick="setBasemap(0)"><span class="ldot" style="background:#4fc3f7"></span>Google Hybrid</button>
+  <button class="layer-opt" data-i="1" onclick="setBasemap(1)"><span class="ldot" style="background:#ffd54f"></span>Google Vệ tinh</button>
+  <button class="layer-opt" data-i="2" onclick="setBasemap(2)"><span class="ldot" style="background:#a5d6a7"></span>Esri Vệ tinh</button>
+  <button class="layer-opt" data-i="3" onclick="setBasemap(3)"><span class="ldot" style="background:#ef9a9a"></span>OpenStreetMap</button>
+  <div class="layer-sep"></div>
+  <div class="layer-lbl">ĐỘ TRONG SUỐT</div>
+  <div style="padding:0 10px 6px;">
+    <input type="range" min="15" max="85" value="45" id="opSlider" oninput="setOpacity(this.value)" style="width:100%;accent-color:#4fc3f7;">
+    <div style="display:flex;justify-content:space-between;font-size:9px;color:#3d7a9b;"><span>Mờ</span><span id="opVal">45%</span><span>Đậm</span></div>
+  </div>
+</div>
+
+<!-- Measure bar -->
+<div class="measure-bar" id="measureBar">📐 <span id="measureInfo">Bấm điểm đầu tiên</span></div>
+
+<!-- Info panel -->
+<div class="info-panel" id="infoPanel">
+  <div class="info-header">
+    <div class="info-hdr-row">
+      <div class="info-title" id="infoTitle">Thông tin thửa đất</div>
+      <button class="info-close" onclick="closeInfo()">✕</button>
+    </div>
+    <div class="info-tabs">
+      <button class="tab-btn active" onclick="switchTab('overview')">📋 Tổng quan</button>
+      <button class="tab-btn" onclick="switchTab('sides')">📏 Cạnh & Góc</button>
+    </div>
+  </div>
+  <div class="info-body" id="infoBody"></div>
+</div>
+
+<!-- Bottom bar -->
+<div class="bottombar">
+  <div class="coord-box">
+    <div class="coord-main" id="coordMain">— Chưa định vị —</div>
+    <div class="coord-sub" id="coordSub">Bấm 📍 để bật GPS</div>
+  </div>
+  <div class="zoom-badge" id="zoomBadge">Z–</div>
+</div>
+
+<!-- Legend -->
+<div id="legend" style="position:fixed;left:8px;bottom:55px;z-index:999;background:rgba(8,18,35,.92);border:1px solid rgba(79,195,247,.18);border-radius:12px;padding:7px 11px;display:none;max-height:180px;overflow-y:auto;min-width:115px;">
+  <div style="font-size:9px;color:#4a8fb5;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;">Tờ bản đồ</div>
+  <div id="legendItems"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fi" accept=".geojson,.json,.kml,.kmz,.dgn,.DGN" style="display:none" onchange="handleFile(this)">
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+<script>
+'use strict';
+
+// ── BASEMAPS ──────────────────────────────────────────────
+const BM=[
+  {n:'Google Hybrid',u:'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',mx:20},
+  {n:'Google Vệ tinh',u:'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',mx:20},
+  {n:'Esri Vệ tinh',u:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',mx:19},
+  {n:'OpenStreetMap',u:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',mx:19},
+];
+let bmIdx=0,bmLayer;
+const renderer=L.canvas({padding:0.5,tolerance:6});
+const map=L.map('map',{zoomControl:false,attributionControl:false,tap:true,tapTolerance:18,maxZoom:22,renderer})
+           .setView([12.79,108.07],11);
+bmLayer=L.tileLayer(BM[0].u,{maxZoom:22,maxNativeZoom:20,subdomains:'abcd'}).addTo(map);
+
+function setBasemap(i){
+  map.removeLayer(bmLayer); bmIdx=i;
+  bmLayer=L.tileLayer(BM[i].u,{maxZoom:22,maxNativeZoom:BM[i].mx,subdomains:'abcd'}).addTo(map);
+  layers.forEach(l=>l.gLayer.bringToFront());
+  document.querySelectorAll('.layer-opt').forEach(el=>el.classList.toggle('active',+el.dataset.i===i));
+  document.getElementById('basemapBtn').textContent=(i<=1?'🛰️ ':'🗺️ ')+BM[i].n.replace('Google ','').replace('OpenStreetMap','OSM');
+  toast('🗺️ '+BM[i].n); closeLayerMenu();
+}
+function nextBasemap(){setBasemap((bmIdx+1)%BM.length);}
+function toggleLayers(){document.getElementById('layerMenu').classList.toggle('open');}
+function closeLayerMenu(){document.getElementById('layerMenu').classList.remove('open');}
+
+// ── STATE ─────────────────────────────────────────────────
+let layers=[]; // [{gLayer, feats, fname, colorMap}]
+let cadLayer=null; // alias → last active layer (for basemap bringToFront)
+let allFeats=[],selLayer=null,selGLayer=null,colorMap={},palIdx=0;
+let edgeMarkers=[],vertexMarkers=[];
+let curFeat=null,curTab='overview';
+const PAL=['#FF6B6B','#4DD0E1','#FFD54F','#A5D6A7','#CE93D8','#FFB74D','#81D4FA','#F48FB1','#80CBC4','#FFCC02','#80DEEA','#EF9A9A','#C5E1A5','#90CAF9','#FFF176','#BCAAA4'];
+
+// ── FILE HANDLING ─────────────────────────────────────────
+async function handleFile(inp){
+  const f=inp.files[0]; if(!f) return; inp.value='';
+  const ext=f.name.split('.').pop().toLowerCase();
+  showLoad('Đang đọc file...',0);
+  try{
+    let gj;
+    if(ext==='geojson'||ext==='json'){showLoad('Đang đọc GeoJSON...',20);gj=JSON.parse(await readText(f));}
+    else if(ext==='kml'){showLoad('Đang đọc KML...',20);gj=kmlToGJ(await readText(f));}
+    else if(ext==='kmz'){showLoad('Đang giải nén KMZ...',15);gj=await kmzToGJ(f);}
+    else if(ext==='dgn'){showLoad('Đang đọc DGN V7...',20);gj=await dgnToGJ(f);}
+    else{toast('❌ Không hỗ trợ định dạng này');hideLoad();return;}
+    showLoad('Đang vẽ bản đồ...',60);
+    await sleep(30); renderGJ(gj,f.name);
+  }catch(e){console.error(e);toast('❌ Lỗi: '+(e.message||e));hideLoad();}
+}
+function readText(f){return new Promise((r,j)=>{const rd=new FileReader();rd.onload=e=>r(e.target.result);rd.onerror=j;rd.readAsText(f,'UTF-8');});}
+function readBuf(f){return new Promise((r,j)=>{const rd=new FileReader();rd.onload=e=>r(e.target.result);rd.onerror=j;rd.readAsArrayBuffer(f);});}
+async function kmzToGJ(f){const buf=await readBuf(f);const zip=await JSZip.loadAsync(buf);let e=null;zip.forEach((p,en)=>{if(p.endsWith('.kml')&&!e)e=en;});if(!e)throw new Error('Không tìm thấy KML trong KMZ');showLoad('Đang phân tích KML...',40);return kmlToGJ(await e.async('text'));}
+
+// ── DGN V7 → GeoJSON ─────────────────────────────────────
+async function dgnToGJ(file){
+  const buf = await readBuf(file);
+  const dv  = new DataView(buf);
+  const len = dv.byteLength;
+
+  // DGN 32-bit int: high 16-bit word FIRST, each word little-endian
+  function dgnInt32(off){
+    const hi = dv.getUint16(off, true);
+    const lo = dv.getUint16(off+2, true);
+    const u  = ((hi << 16) | lo) >>> 0;
+    return u >= 0x80000000 ? u - 0x100000000 : u;
+  }
+
+  // DGN 64-bit double: 4 words with non-standard order [1,0,3,2]
+  function dgnDouble(off){
+    if(off+8 > len) return 0;
+    const w = [dv.getUint16(off,true),dv.getUint16(off+2,true),dv.getUint16(off+4,true),dv.getUint16(off+6,true)];
+    const tmp = new Uint8Array(8);
+    const tv  = new DataView(tmp.buffer);
+    tv.setUint16(0, w[1], true); tv.setUint16(2, w[0], true);
+    tv.setUint16(4, w[3], true); tv.setUint16(6, w[2], true);
+    return tv.getFloat64(0, true);
+  }
+
+  // ── Parse all elements ──
+  const SHAPES=[], TEXTS=[], LINE_STRINGS=[], LINES=[];
+  let tcb = null;
+  let pos = 0;
+  let complexPts = null; // for collecting complex shape components
+
+  while(pos + 4 <= len){
+    const w0 = dv.getUint16(pos, true);
+    const wc = dv.getUint16(pos+2, true);
+    const etype   = w0 & 0x7F;
+    const deleted = (w0 >> 15) & 1;
+    const complex = (w0 >> 14) & 1;
+    const level   = (w0 >> 7) & 0x1F;
+    if(wc < 2 || wc > 32768){ pos += 2; continue; }
+    const esz = wc * 2;
+    if(pos + esz > len) break;
+
+    if(!deleted){
+      // ── TCB (Design File Header) – type 9 ──
+      if(etype === 9 && wc > 60){
+        tcb = {pos, wc, esz};
+        // Parse coordinate units from TCB
+        // Standard offsets in DGN V7 TCB:
+        // byte 44: UOR per sub-unit (int32)
+        // byte 48: sub-units per master unit (double)
+        // byte 56: uor scale for the master unit (double)
+        // global origin near end of TCB - try offset (wc*2 - 16)
+        try {
+          const base = pos;
+          tcb.uorPerSub  = wc > 25 ? dgnInt32(base + 44) : 1;
+          tcb.subPerMast = wc > 30 ? dgnDouble(base + 48) : 1;
+          // global origin (stored as two doubles near end)
+          const goOff = base + esz - 16;
+          if(goOff + 16 <= len){
+            tcb.goX = dgnDouble(goOff);
+            tcb.goY = dgnDouble(goOff + 8);
+          }
+        } catch(e) {}
+      }
+
+      // ── Shape (closed polygon) – type 6 ──
+      if(etype === 6){
+        if(pos + 22 <= len){
+          const nv = dv.getUint16(pos+20, true);
+          if(nv >= 3 && pos + 22 + nv*8 <= len){
+            const pts = [];
+            for(let i=0;i<nv;i++){
+              pts.push([dgnInt32(pos+22+i*8), dgnInt32(pos+22+i*8+4)]);
+            }
+            SHAPES.push({pts, level, cx:(pts.reduce((s,p)=>s+p[0],0)/nv), cy:(pts.reduce((s,p)=>s+p[1],0)/nv)});
+          }
+        }
+      }
+
+      // ── Complex Shape Header – type 14 ──
+      if(etype === 14){ complexPts = []; }
+
+      // ── Line String (polyline) – type 4, also used as shape component ──
+      if(etype === 4 || etype === 3){
+        if(pos + 22 <= len){
+          const nv = etype===3 ? 2 : dv.getUint16(pos+20, true);
+          const startOff = etype===3 ? 20 : 22;
+          if(nv >= 2 && pos + startOff + nv*8 <= len){
+            const pts = [];
+            for(let i=0;i<nv;i++){
+              pts.push([dgnInt32(pos+startOff+i*8), dgnInt32(pos+startOff+i*8+4)]);
+            }
+            if(complex && complexPts !== null){
+              complexPts.push(...pts);
+            } else {
+              LINE_STRINGS.push({pts, level});
+            }
+          }
+        }
+      }
+
+      // End of complex shape - store as shape
+      if(!complex && complexPts && complexPts.length >= 3){
+        SHAPES.push({pts: complexPts, level, cx:(complexPts.reduce((s,p)=>s+p[0],0)/complexPts.length), cy:(complexPts.reduce((s,p)=>s+p[1],0)/complexPts.length)});
+        complexPts = null;
+      }
+
+      // ── Text – type 17 ──
+      if(etype === 17 && pos + 40 <= len){
+        try {
+          const tx = dgnInt32(pos+20), ty = dgnInt32(pos+24);
+          const tlen = dv.getUint8(pos+36);
+          if(tlen > 0 && pos+38+tlen <= len){
+            const bytes = new Uint8Array(buf, pos+38, tlen);
+            const txt = new TextDecoder('windows-1258').decode(bytes).replace(/\x00/g,'').trim();
+            if(txt) TEXTS.push({txt, x:tx, y:ty});
+          }
+        } catch(e) {}
+      }
+    }
+    pos += esz;
+  }
+
+  showLoad('Đang tính tọa độ...', 70);
+  await sleep(10);
+
+  // ── Coordinate Transform ──
+  // Determine scale to convert DGN UOR → real-world meters
+  let scaleX = 1, scaleY = 1, offX = 0, offY = 0;
+  let swapXY = false;
+
+  // If TCB has valid data
+  if(tcb && tcb.uorPerSub && tcb.uorPerSub > 0 && tcb.subPerMast > 0){
+    const meterPerUor = 1 / (tcb.uorPerSub * tcb.subPerMast);
+    scaleX = scaleY = meterPerUor;
+    offX = tcb.goX || 0; offY = tcb.goY || 0;
+  }
+
+  // Auto-detect: sample raw coordinates from shapes
+  const allPts = SHAPES.flatMap(s=>s.pts).slice(0,200);
+  const rawXs = allPts.map(p=>p[0]).filter(v=>v!==0);
+  const rawYs = allPts.map(p=>p[1]).filter(v=>v!==0);
+
+  if(rawXs.length > 0){
+    const medX = rawXs.slice().sort((a,b)=>a-b)[Math.floor(rawXs.length/2)];
+    const medY = rawYs.slice().sort((a,b)=>a-b)[Math.floor(rawYs.length/2)];
+
+    // VN2000 easting ~400000–900000, northing ~1000000–2500000
+    const isVN2000_direct = medX>400000&&medX<900000&&medY>1000000&&medY<2500000;
+    const isVN2000_swap   = medY>400000&&medY<900000&&medX>1000000&&medX<2500000;
+    const isScaled_1000   = (medX/1000>400000&&medX/1000<900000)||(medX*1000>400000&&medX*1000<900000);
+
+    if(isVN2000_direct){ scaleX=scaleY=1; offX=offY=0; }
+    else if(isVN2000_swap){ scaleX=scaleY=1; offX=offY=0; swapXY=true; }
+    else if(Math.abs(medX)>1e8){ scaleX=scaleY=1e-3; offX=offY=0; }
+    else if(Math.abs(medX)<1000 && Math.abs(medX)>0){ scaleX=scaleY=1000; offX=offY=0; }
+  }
+
+  // ── Convert DGN coords → WGS84 (lng,lat) ──
+  // VN2000 uses Transverse Mercator (similar to UTM)
+  // For simplicity: detect zone from easting and use simple affine transform
+  // Vietnam zones: 48 (102°E central), 49 (108°E central)
+  function vn2000ToWgs84(easting, northing){
+    // Approximate inverse TM for VN2000 / WGS84
+    // Central meridians: zone 48 = 102°E+3°=105°E, zone 49 = 108°E
+    // Use simple linear approximation for the small area
+    // More precise: Karney's method, but this gives ~10m accuracy which is fine for display
+    let cm; // central meridian
+    if(easting > 700000) cm = 108; // zone 49
+    else if(easting > 550000) cm = 105; // between zones
+    else cm = 102; // zone 48
+
+    // Scale factor k0 = 0.9999, false easting = 500000
+    const k0 = 0.9999, a = 6378137.0, b = 6356752.3142;
+    const e2 = 1 - (b*b)/(a*a);
+    const e1 = (1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+    const N1 = a/Math.sqrt(1-e2*Math.sin(0)**2);
+    const x = easting - 500000; // remove false easting
+    const y = northing;
+    const M = y / k0;
+    const mu = M / (a*(1 - e2/4 - 3*e2*e2/64 - 5*e2*e2*e2/256));
+    const p1 = (3*e1/2 - 27*e1*e1*e1/32)*Math.sin(2*mu);
+    const p2 = (21*e1*e1/16 - 55*e1*e1*e1*e1/32)*Math.sin(4*mu);
+    const p3 = (151*e1*e1*e1/96)*Math.sin(6*mu);
+    const phi1 = mu + p1 + p2 + p3;
+    const N  = a/Math.sqrt(1-e2*Math.sin(phi1)**2);
+    const T  = Math.tan(phi1)**2;
+    const C  = e2*Math.cos(phi1)**2/(1-e2);
+    const R  = a*(1-e2)/Math.pow(1-e2*Math.sin(phi1)**2, 1.5);
+    const D  = x/(N*k0);
+    const lat = phi1 - (N*Math.tan(phi1)/R)*(D*D/2-(5+3*T+10*C-4*C*C-9*e2)*D*D*D*D/24);
+    const lon = (D-(1+2*T+C)*D*D*D/6) / Math.cos(phi1) + cm*Math.PI/180;
+    return [lon*180/Math.PI, lat*180/Math.PI];
+  }
+
+  function toWorldCoord(dx, dy){
+    let x = dx * scaleX + offX;
+    let y = dy * scaleY + offY;
+    if(swapXY){ [x,y]=[y,x]; }
+    // Check if already in WGS84 degrees range
+    if(Math.abs(x) <= 180 && Math.abs(y) <= 90) return [x, y];
+    // Assume VN2000, convert to WGS84
+    return vn2000ToWgs84(x, y);
+  }
+
+  // ── Build GeoJSON Features ──
+  showLoad('Đang tạo GeoJSON...', 85);
+  await sleep(10);
+
+  // Try to match texts to shapes
+  const textMap = {};
+  for(const txt of TEXTS){
+    const tx = txt.x * scaleX + offX;
+    const ty = txt.y * scaleY + offY;
+    // Find nearest shape center
+    let best = null, bestD = Infinity;
+    for(let i=0;i<SHAPES.length;i++){
+      const s = SHAPES[i];
+      const cx = s.cx * scaleX + offX;
+      const cy = s.cy * scaleY + offY;
+      const d = Math.hypot(cx-tx, cy-ty);
+      if(d < bestD){ bestD=d; best=i; }
+    }
+    if(best !== null && bestD < 5000){
+      if(!textMap[best]) textMap[best] = [];
+      textMap[best].push(txt.txt);
+    }
+  }
+
+  const features = [];
+  let skipped = 0;
+  for(let i=0;i<SHAPES.length;i++){
+    const s = SHAPES[i];
+    try {
+      const ring = s.pts.map(([dx,dy])=>toWorldCoord(dx,dy));
+      // Validate coords
+      if(ring.some(([x,y])=>isNaN(x)||isNaN(y)||Math.abs(x)>180||Math.abs(y)>90)){ skipped++; continue; }
+      if(!ring[0] || ring[0][0]===ring[ring.length-1][0]) {} else ring.push(ring[0]);
+      // Build properties from matched texts
+      const txts = textMap[i] || [];
+      const props = { name: txts[0]||'', _texts: txts.join(' | '), level: s.level };
+      // Parse common patterns from text (e.g. "T123/47" = thửa 123, tờ 47)
+      for(const t of txts){
+        const m1 = t.match(/^(\d+)\/(\d+)$/);
+        if(m1){ props.Thua=m1[1]; props.To=m1[2]; }
+        const m2 = t.match(/^(\d[\d.]+)\s*m2?$/i);
+        if(m2) props.DT = parseFloat(m2[1]);
+        const m3 = t.match(/Thửa[:\s]+(\d+)/i);
+        if(m3) props.Thua = m3[1];
+        const m4 = t.match(/Tờ[:\s]+(\d+)/i);
+        if(m4) props.To = m4[1];
+      }
+      features.push({type:'Feature', geometry:{type:'Polygon',coordinates:[ring]}, properties:props});
+    } catch(e){ skipped++; }
+  }
+
+  // If no shapes, try line strings as unclosed polygons
+  if(features.length === 0 && LINE_STRINGS.length > 0){
+    for(const ls of LINE_STRINGS){
+      try {
+        const ring = ls.pts.map(([dx,dy])=>toWorldCoord(dx,dy));
+        if(ring.length >= 3 && ring.every(([x,y])=>!isNaN(x)&&!isNaN(y)&&Math.abs(x)<=180&&Math.abs(y)<=90)){
+          if(ring[0][0]!==ring[ring.length-1][0]) ring.push(ring[0]);
+          features.push({type:'Feature',geometry:{type:'Polygon',coordinates:[ring]},properties:{level:ls.level}});
+        }
+      } catch(e) {}
+    }
+  }
+
+  if(features.length === 0) throw new Error(`Không tìm thấy hình học hợp lệ trong file DGN (${SHAPES.length} shapes, ${LINE_STRINGS.length} polylines, ${skipped} bị lỗi). Có thể file dùng hệ tọa độ khác.`);
+
+  toast(`📐 DGN: ${features.length} đối tượng${skipped?' (bỏ qua '+skipped+')':''}`);
+  return {type:'FeatureCollection', features};
+}
+
+// ── KML → GeoJSON ─────────────────────────────────────────
+function kmlToGJ(kmlStr){
+  const doc=new DOMParser().parseFromString(kmlStr,'text/xml');
+  const feats=[];
+  for(const pm of doc.querySelectorAll('Placemark')){
+    const name=(pm.querySelector('name')?.textContent||'').trim();
+    const desc=(pm.querySelector('description')?.textContent||'').trim();
+    const props=parseKMLProps(name,desc);
+    const polyEl=pm.querySelector('Polygon');
+    if(!polyEl) continue;
+    const outerEl=polyEl.querySelector('outerBoundaryIs coordinates,outerBoundaryIs LinearRing coordinates');
+    if(!outerEl) continue;
+    const outer=parseKMLCoords(outerEl.textContent);
+    if(outer.length<3) continue;
+    if(!eqPt(outer[0],outer[outer.length-1])) outer.push(outer[0]);
+    const rings=[outer];
+    for(const ib of polyEl.querySelectorAll('innerBoundaryIs')){
+      const ic=ib.querySelector('coordinates');
+      if(!ic) continue;
+      const ring=parseKMLCoords(ic.textContent);
+      if(ring.length>=4&&!isArtifact(ring)){if(!eqPt(ring[0],ring[ring.length-1]))ring.push(ring[0]);rings.push(ring);}
+    }
+    feats.push({type:'Feature',geometry:{type:'Polygon',coordinates:rings},properties:props});
+  }
+  return{type:'FeatureCollection',features:feats};
+}
+function parseKMLCoords(txt){return txt.trim().split(/\s+/).map(t=>{const p=t.split(',');return p.length>=2?[+p[0],+p[1]]:null;}).filter(Boolean);}
+function eqPt(a,b){return a[0]===b[0]&&a[1]===b[1];}
+function isArtifact(r){if(r.length<4)return true;const u=new Set(r.map(p=>p[0]+','+p[1]));if(u.size<=3)return true;const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]);return(Math.max(...xs)-Math.min(...xs))<0.00005&&(Math.max(...ys)-Math.min(...ys))<0.00005;}
+function parseKMLProps(name,desc){
+  const p={name};
+  const nm=name.match(/^T(\d+)_(\d+)$/);if(nm){p.Thua=nm[1];p.To=nm[2];}
+  const dm=desc.match(/Tờ:\s*(\S+)/);if(dm)p.To=dm[1].replace(/\|/g,'').trim();
+  const tm=desc.match(/Thửa:\s*(\S+)/);if(tm)p.Thua=tm[1].replace(/\|/g,'').trim();
+  const am=desc.match(/DT:\s*([\d.]+)/);if(am)p.DT=parseFloat(am[1]);
+  return p;
+}
+
+// ── RENDER ────────────────────────────────────────────────
+function renderGJ(gj,fname){
+  document.getElementById('welcome').style.display='none';
+  const opV=+document.getElementById('opSlider').value;
+  const lColorMap={};
+
+  // dùng let để closure trong click handler có thể truy cập sau khi gLayer được gán
+  let gLayer;
+  const tempFeats=[];
+  gLayer=L.geoJSON(gj,{
+    renderer,
+    style:feat=>{const p=feat.properties||{};const k=p.To||'_';if(!lColorMap[k])lColorMap[k]=PAL[palIdx++%PAL.length];return{color:'rgba(255,255,255,0.8)',weight:1,opacity:.85,fillColor:lColorMap[k],fillOpacity:opV/100*.72};},
+    pointToLayer:(feat,ll)=>L.circleMarker(ll,{renderer,radius:5,color:'#4fc3f7',fillColor:'#4fc3f7',fillOpacity:.9,weight:2}),
+    onEachFeature:(feat,layer)=>{
+      tempFeats.push({feat,layer});
+      layer.on('click',e=>{L.DomEvent.stopPropagation(e);if(mMode){addMPt(e.latlng);return;}openInfo(feat,layer,gLayer);});
+    }
+  }).addTo(map);
+  // gán gLayer vào từng feat sau khi L.geoJSON hoàn tất
+  tempFeats.forEach(f=>{f.gLayer=gLayer;allFeats.push(f);});
+
+  const n=(gj.features||[]).length;
+  const entry={gLayer,feats:[],fname,colorMap:lColorMap,n};
+  layers.push(entry);
+  cadLayer=gLayer;
+  // merge colorMap for legend
+  Object.assign(colorMap,lColorMap);
+
+  // Update header
+  const total=allFeats.length;
+  document.getElementById('topTitle').textContent=layers.length===1?'Địa Chính '+fname.replace(/\.(kmz|kml|geojson|json|dgn)$/i,'').substring(0,28):`${layers.length} lớp bản đồ`;
+  document.getElementById('topSub').textContent=`✅ ${total.toLocaleString()} đối tượng`;
+
+  const b=gLayer.getBounds();
+  if(b.isValid())map.fitBounds(b,{padding:[48,48],maxZoom:16});
+  buildLegend();buildLayerList();setOpacity(opV);
+  showLoad('Hoàn tất!',100);setTimeout(hideLoad,400);
+  toast(`✅ Đã tải ${n.toLocaleString()} đối tượng — ${fname.substring(0,20)}`);
+}
+
+function removeLayer(idx){
+  const entry=layers[idx];
+  if(!entry)return;
+  // remove feats from allFeats
+  allFeats=allFeats.filter(f=>f.gLayer!==entry.gLayer);
+  map.removeLayer(entry.gLayer);
+  layers.splice(idx,1);
+  // rebuild colorMap
+  colorMap={};layers.forEach(l=>Object.assign(colorMap,l.colorMap));
+  cadLayer=layers.length?layers[layers.length-1].gLayer:null;
+  const total=allFeats.length;
+  document.getElementById('topTitle').textContent=layers.length===0?'Bản đồ địa chính':layers.length===1?'Địa Chính '+layers[0].fname.replace(/\.(kmz|kml|geojson|json|dgn)$/i,'').substring(0,28):`${layers.length} lớp bản đồ`;
+  document.getElementById('topSub').textContent=layers.length?`✅ ${total.toLocaleString()} đối tượng`:'';
+  if(!layers.length)document.getElementById('welcome').style.display='flex';
+  closeInfo();buildLegend();buildLayerList();
+  toast('🗑️ Đã xóa lớp: '+entry.fname.substring(0,20));
+}
+
+function buildLayerList(){
+  let el=document.getElementById('layerList');
+  if(!el){
+    el=document.createElement('div');
+    el.id='layerList';
+    el.style.cssText='position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:1100;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw;';
+    document.body.appendChild(el);
+  }
+  if(layers.length<=1){el.style.display='none';return;}
+  el.style.display='flex';
+  el.innerHTML=layers.map((l,i)=>`<div style="background:rgba(8,18,35,.9);border:1px solid rgba(79,195,247,.35);border-radius:20px;padding:4px 10px 4px 12px;font-size:11px;color:#4fc3f7;display:flex;align-items:center;gap:6px;max-width:180px;white-space:nowrap;overflow:hidden;">
+    <span style="overflow:hidden;text-overflow:ellipsis;">${l.fname.replace(/\.(kmz|kml|geojson|json|dgn)$/i,'').substring(0,18)}</span>
+    <span style="color:#888;font-size:10px;">${l.n.toLocaleString()}</span>
+    <button onclick="removeLayer(${i})" style="background:none;border:none;color:#ff6b6b;cursor:pointer;font-size:13px;padding:0;line-height:1;">✕</button>
+  </div>`).join('');
+}
+
+function setOpacity(v){document.getElementById('opVal').textContent=v+'%';layers.forEach(l=>l.gLayer.setStyle({fillOpacity:v/100*.72}));}
+function buildLegend(){
+  const items=Object.entries(colorMap);
+  const leg=document.getElementById('legend');
+  if(!items.length){leg.style.display='none';return;}
+  document.getElementById('legendItems').innerHTML=items.slice(0,20).map(([k,c])=>`<div style="display:flex;align-items:center;gap:6px;font-size:10px;color:#c5dff0;padding:2px 0;"><div style="width:14px;height:9px;background:${c};border-radius:3px;border:1px solid rgba(255,255,255,.15);flex-shrink:0;"></div>Tờ ${k==='_'?'(chưa rõ)':k}</div>`).join('')+(items.length>20?`<div style="font-size:9px;color:#3d7a9b;margin-top:3px;">+${items.length-20} tờ khác</div>`:'');
+  leg.style.display='block';
+}
+
+// ── GEO CALCULATIONS ─────────────────────────────────────
+const R=6371000; // Earth radius in meters
+function toRad(d){return d*Math.PI/180;}
+function toDeg(r){return r*180/Math.PI;}
+
+// Haversine distance (meters)
+function haversine(lng1,lat1,lng2,lat2){
+  const dLat=toRad(lat2-lat1),dLng=toRad(lng2-lng1);
+  const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLng/2)**2;
+  return R*2*Math.asin(Math.sqrt(a));
+}
+
+// Bearing A→B in degrees (0=North, clockwise)
+function bearing(lng1,lat1,lng2,lat2){
+  const la1=toRad(lat1),la2=toRad(lat2),dLng=toRad(lng2-lng1);
+  const y=Math.sin(dLng)*Math.cos(la2);
+  const x=Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dLng);
+  return(toDeg(Math.atan2(y,x))+360)%360;
+}
+
+// Interior angle at vertex B (A–B–C), in degrees
+function interiorAngle(ax,ay,bx,by,cx,cy){
+  const v1=[ax-bx,ay-by],v2=[cx-bx,cy-by];
+  const dot=v1[0]*v2[0]+v1[1]*v2[1];
+  const mag=Math.sqrt(v1[0]**2+v1[1]**2)*Math.sqrt(v2[0]**2+v2[1]**2);
+  if(mag===0)return 0;
+  return toDeg(Math.acos(Math.min(1,Math.max(-1,dot/mag))));
+}
+
+// Compass direction from bearing
+function compassDir(az){
+  const dirs=['Bắc','ĐB','Đông','ĐN','Nam','TN','Tây','TB'];
+  return dirs[Math.round(az/45)%8];
+}
+
+// Compute side data from polygon ring
+function computeSides(ring){
+  // ring is [[lng,lat], ...], closed (first=last)
+  const pts=ring[0]===ring[ring.length-1]?ring.slice(0,-1):ring;
+  const n=pts.length;
+  const sides=[];
+  let perimeter=0;
+  for(let i=0;i<n;i++){
+    const [lng1,lat1]=pts[i];
+    const [lng2,lat2]=pts[(i+1)%n];
+    const len=haversine(lng1,lat1,lng2,lat2);
+    const az=bearing(lng1,lat1,lng2,lat2);
+    // Interior angle at vertex i (prev→i→next)
+    const [lngP,latP]=pts[(i-1+n)%n];
+    const [lngN,lngN2,latN]=pts[(i+1)%n];
+    const angAt=interiorAngle(lngP,latP,lng1,lat1,lngN2||pts[(i+1)%n][0],latN||pts[(i+1)%n][1]);
+    // mid-point for label
+    const midLng=(lng1+lng2)/2, midLat=(lat1+lat2)/2;
+    sides.push({i,lng1,lat1,lng2,lat2,len,az,angAt,midLng,midLat});
+    perimeter+=len;
+  }
+  return{sides,perimeter,vertices:pts};
+}
+
+// ── EDGE LABELS ON MAP ───────────────────────────────────
+let cornerModeOn=false;
+function toggleCornerMode(){
+  cornerModeOn=!cornerModeOn;
+  document.getElementById('fabCorner').classList.toggle('active',cornerModeOn);
+  if(cornerModeOn){
+    toast('📏 Bật chế độ cạnh & góc — Bấm thửa để xem');
+    if(curFeat) showEdgeLabels(curFeat);
+  } else {
+    clearEdgeLabels();
+    toast('📏 Tắt chế độ cạnh & góc');
+  }
+}
+
+function clearEdgeLabels(){
+  edgeMarkers.forEach(m=>map.removeLayer(m));
+  vertexMarkers.forEach(m=>map.removeLayer(m));
+  edgeMarkers=[];vertexMarkers=[];
+}
+
+function showEdgeLabels(feat){
+  clearEdgeLabels();
+  const ring=feat.geometry.coordinates[0];
+  const {sides,vertices}=computeSides(ring);
+
+  sides.forEach(({i,len,az,midLng,midLat})=>{
+    const label=L.tooltip({permanent:true,direction:'center',className:'edge-label',interactive:false})
+      .setLatLng([midLat,midLng])
+      .setContent(`<span style="color:#fff;font-size:9px;opacity:.7">${i+1}</span> <span style="font-size:12px;font-weight:800;color:#ff4444;">${fmtLen(len)}</span>`);
+    label.addTo(map);
+    edgeMarkers.push(label);
+  });
+
+  // Vertex angle labels
+  vertices.forEach(([lng,lat],i)=>{
+    const n=vertices.length;
+    const [lngP,latP]=vertices[(i-1+n)%n];
+    const [lngN,latN]=vertices[(i+1)%n];
+    const ang=interiorAngle(lngP,latP,lng,lat,lngN,latN);
+    const vtx=L.tooltip({permanent:true,direction:'center',className:'vertex-label',interactive:false})
+      .setLatLng([lat,lng])
+      .setContent(`${ang.toFixed(0)}°`);
+    vtx.addTo(map);
+    vertexMarkers.push(vtx);
+  });
+}
+
+// ── FEATURE INFO PANEL ───────────────────────────────────
+const FLAB={Thua:'Số thửa',To:'Tờ bản đồ',DT:'Diện tích (m²)',name:'Tên',SOTHUA:'Số thửa',TOBANDO:'Tờ bản đồ',DIENTICH:'Diện tích',LOAIDAT:'Loại đất',MUCDICH:'Mục đích SD',CHUSD:'Chủ sử dụng',CHU_SD:'Chủ sử dụng',TINH:'Tỉnh',HUYEN:'Huyện',XA:'Xã',DIACHI:'Địa chỉ'};
+
+function openInfo(feat,layer,gLayer){
+  if(selLayer&&selLayer!==layer&&selGLayer)selGLayer.resetStyle(selLayer);
+  selLayer=layer;selGLayer=gLayer||cadLayer;
+  layer.setStyle({color:'#FFD700',weight:2.5,fillOpacity:.65});
+  curFeat=feat;
+
+  const p=feat.properties||{};
+  const thua=p.Thua||p.SOTHUA||p.name||'?';
+  const to=p.To||p.TOBANDO||'';
+  document.getElementById('infoTitle').textContent='📍 Thửa '+thua+(to?' — Tờ '+to:'');
+
+  showEdgeLabels(feat);
+  switchTab(curTab);
+  document.getElementById('infoPanel').classList.add('open');
+}
+
+function switchTab(tab){
+  curTab=tab;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',['overview','sides'][i]===tab));
+  if(!curFeat){document.getElementById('infoBody').innerHTML='<div style="color:#4a8fb5;text-align:center;padding:20px;">Chưa chọn thửa</div>';return;}
+  if(tab==='overview') renderOverviewTab();
+  else renderSidesTab();
+}
+
+function renderOverviewTab(){
+  const p=curFeat.properties||{};
+  const thua=p.Thua||p.SOTHUA||p.name||'?';
+  const to=p.To||p.TOBANDO||'';
+  const dt=p.DT||p.DIENTICH||'';
+  let area=null,perimeter=null;
+  try{
+    area=turf.area(curFeat);
+    const ring=curFeat.geometry.coordinates[0];
+    const {perimeter:per}=computeSides(ring);
+    perimeter=per;
+  }catch(e){}
+
+  let html=`<div class="info-cards">
+    <div class="info-card"><div class="ic-val">${thua}</div><div class="ic-lbl">Số Thửa</div></div>
+    <div class="info-card"><div class="ic-val">${to||'—'}</div><div class="ic-lbl">Tờ Bản Đồ</div></div>`;
+  if(area!=null){
+    const ha=area>=10000;
+    html+=`<div class="info-card full"><div class="ic-val-lg">${ha?(area/10000).toFixed(4)+' ha':Math.round(area).toLocaleString()+' m²'}</div><div class="ic-lbl">📐 Diện tích${dt?' (gốc: '+dt+' m²)':''}</div></div>`;
+  }
+  if(perimeter!=null){
+    html+=`<div class="info-card full"><div class="ic-val">${fmtLen(perimeter)}</div><div class="ic-lbl">📏 Chu vi thửa đất</div></div>`;
+  }
+  html+='</div>';
+
+  const skip=new Set(['Thua','To','DT','name','description','Description']);
+  let rows='';
+  for(const[k,v]of Object.entries(p)){if(!skip.has(k)&&v!=null&&v!=='')rows+=`<div class="info-row"><span class="info-k">${FLAB[k]||k}</span><span class="info-v">${v}</span></div>`;}
+  html+=rows;
+  document.getElementById('infoBody').innerHTML=html;
+}
+
+function renderSidesTab(){
+  const ring=curFeat.geometry.coordinates[0];
+  const {sides,perimeter}=computeSides(ring);
+
+  let html=`<div style="font-size:11px;color:#4a8fb5;margin-bottom:10px;">Thửa có <strong style="color:#4fc3f7">${sides.length} cạnh</strong> · Chu vi: <strong style="color:#4fc3f7">${fmtLen(perimeter)}</strong></div>`;
+  html+='<div style="display:flex;flex-direction:column;gap:6px;">';
+  sides.forEach(({len},idx)=>{
+    html+=`<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border-radius:8px;padding:8px 12px;">
+      <span style="min-width:24px;font-size:13px;font-weight:700;color:#4a8fb5;">${idx+1}</span>
+      <span style="font-size:22px;font-weight:800;color:#ff4444;letter-spacing:.5px;">${fmtLen(len)}</span>
+    </div>`;
+  });
+  html+='</div>';
+  document.getElementById('infoBody').innerHTML=html;
+}
+
+function renderCoordsTab(){
+  const ring=curFeat.geometry.coordinates[0];
+  const pts=ring[0][0]===ring[ring.length-1][0]&&ring[0][1]===ring[ring.length-1][1]?ring.slice(0,-1):ring;
+  let html=`<div style="font-size:10px;color:#4a8fb5;margin-bottom:8px;">${pts.length} đỉnh · hệ tọa độ WGS84</div>`;
+  html+='<div class="coord-list">';
+  pts.forEach(([lng,lat],i)=>{
+    html+=`<div class="coord-item"><span class="coord-idx">${i+1}</span><span class="coord-val">${lat.toFixed(6)}°N, ${lng.toFixed(6)}°E</span></div>`;
+  });
+  html+='</div>';
+  document.getElementById('infoBody').innerHTML=html;
+}
+
+function closeInfo(){
+  document.getElementById('infoPanel').classList.remove('open');
+  if(selLayer&&selGLayer){selGLayer.resetStyle(selLayer);selLayer=null;selGLayer=null;}
+  if(!cornerModeOn) clearEdgeLabels();
+  curFeat=null;
+}
+
+map.on('click',e=>{if(mMode){addMPt(e.latlng);return;}closeInfo();closeLayerMenu();});
+
+// ── SEARCH ────────────────────────────────────────────────
+function doSearch(){
+  const q=document.getElementById('searchIn').value.trim().toLowerCase();
+  if(!q){toast('Nhập số thửa hoặc tờ bản đồ');return;}
+  if(!allFeats.length){toast('Chưa có dữ liệu');return;}
+  const res=allFeats.filter(({feat})=>Object.values(feat.properties||{}).some(v=>String(v).toLowerCase().includes(q)));
+  if(!res.length){toast('❌ Không tìm thấy: '+q);return;}
+  const{feat,layer,gLayer}=res[0];
+  const b=layer.getBounds?.();
+  if(b&&b.isValid())map.fitBounds(b,{maxZoom:20,padding:[55,55]});
+  openInfo(feat,layer,gLayer);
+  toast(res.length===1?'✅ Đã tìm thấy thửa':`✅ ${res.length} kết quả, hiển thị đầu tiên`);
+}
+document.getElementById('searchIn').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+
+// ── GPS ───────────────────────────────────────────────────
+let gpsMarker=null,gpsCircle=null,watchId=null,gpsOn=false;
+
+function toggleGPS(){gpsOn?stopGPS():startGPS();}
+
+function startGPS(){
+  if(!navigator.geolocation){toast('❌ Thiết bị không hỗ trợ GPS');return;}
+  const btn=document.getElementById('fabGPS');
+  btn.classList.add('active','gps-on');
+  btn.textContent='🔵';
+  toast('📡 Đang bật GPS...');
+  gpsOn=true;
+  document.getElementById('gpsBanner').classList.add('show');
+
+  watchId=navigator.geolocation.watchPosition(pos=>{
+    const ll=L.latLng(pos.coords.latitude,pos.coords.longitude);
+    const acc=Math.round(pos.coords.accuracy);
+    if(!gpsMarker){
+      gpsCircle=L.circle(ll,{radius:acc,color:'#4CAF50',fillColor:'#4CAF50',fillOpacity:.12,weight:1.5,dashArray:'4,4'}).addTo(map);
+      gpsMarker=L.circleMarker(ll,{radius:10,color:'white',weight:3,fillColor:'#4CAF50',fillOpacity:1}).addTo(map);
+      map.setView(ll,18);
+    }else{
+      gpsMarker.setLatLng(ll);
+      gpsCircle.setLatLng(ll);gpsCircle.setRadius(acc);
+    }
+
+    const lat=pos.coords.latitude.toFixed(6);
+    const lng=pos.coords.longitude.toFixed(6);
+    document.getElementById('coordMain').textContent=`${lat}°N, ${lng}°E`;
+    document.getElementById('coordSub').textContent=`GPS bật · ±${acc}m`;
+
+    // Find parcel & bearing to nearest boundary
+    let inParcel=null;
+    if(allFeats.length){
+      const pt=turf.point([pos.coords.longitude,pos.coords.latitude]);
+      for(const{feat}of allFeats){
+        try{
+          if((feat.geometry.type==='Polygon')&&turf.booleanPointInPolygon(pt,feat)){
+            inParcel=feat; break;
+          }
+        }catch(e){}
+      }
+    }
+
+    if(inParcel){
+      const p=inParcel.properties||{};
+      const st=p.Thua||p.SOTHUA||'?';
+      const tb=p.To||p.TOBANDO||'';
+      let area=null;try{area=turf.area(inParcel);}catch(e){}
+      const aStr=area?` · ${area>=10000?(area/10000).toFixed(2)+' ha':Math.round(area)+' m²'}`:'';
+      document.getElementById('gpsMain').textContent=`🏠 Thửa ${st}${tb?' — Tờ '+tb:''}${aStr}`;
+      document.getElementById('gpsSub').textContent=`GPS ±${acc}m · ${lat}, ${lng}`;
+    }else{
+      document.getElementById('gpsMain').textContent=`📍 ${lat}°N, ${lng}°E`;
+      document.getElementById('gpsSub').textContent=`GPS ±${acc}m · Ngoài vùng dữ liệu`;
+    }
+  },
+  err=>{toast('❌ GPS: '+(err.code===1?'Từ chối quyền truy cập':err.code===2?'Không lấy được vị trí':'Hết thời gian'));stopGPS();},
+  {enableHighAccuracy:true,maximumAge:1500,timeout:20000});
+}
+
+function stopGPS(){
+  gpsOn=false;
+  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;}
+  if(gpsMarker){map.removeLayer(gpsMarker);gpsMarker=null;}
+  if(gpsCircle){map.removeLayer(gpsCircle);gpsCircle=null;}
+  const btn=document.getElementById('fabGPS');
+  btn.classList.remove('active','gps-on');btn.textContent='📍';
+  document.getElementById('gpsBanner').classList.remove('show');
+  document.getElementById('coordMain').textContent='GPS đã tắt';
+  document.getElementById('coordSub').textContent='Bấm 📍 để bật lại';
+  toast('GPS đã tắt');
+}
+
+// ── MEASURE ───────────────────────────────────────────────
+let mMode=false,mPts=[],mMarkers=[],mLines=[];let mLast=0;
+function toggleMeasure(){
+  mMode=!mMode;
+  const btn=document.getElementById('fabMeasure');
+  if(mMode){btn.classList.add('active');clearMeasure();document.getElementById('measureBar').classList.add('show');document.getElementById('measureInfo').textContent='Bấm điểm đầu tiên';map.getContainer().style.cursor='crosshair';toast('📐 Bấm bản đồ để đo · Bấm đúp để kết thúc');}
+  else{btn.classList.remove('active');clearMeasure();document.getElementById('measureBar').classList.remove('show');map.getContainer().style.cursor='';}
+}
+function addMPt(ll){
+  const now=Date.now();if(now-mLast<380&&mPts.length>=2){toggleMeasure();return;}mLast=now;
+  mPts.push(ll);
+  mMarkers.push(L.circleMarker(ll,{renderer,radius:5,color:'#FFD700',fillColor:'#FFD700',fillOpacity:1,weight:2}).addTo(map));
+  if(mPts.length>1)mLines.push(L.polyline(mPts,{renderer,color:'#FFD700',weight:2.5,dashArray:'7,5'}).addTo(map));
+  let d=0;for(let i=1;i<mPts.length;i++)d+=mPts[i-1].distanceTo(mPts[i]);
+  let txt=fmtLen(d);
+  if(mPts.length>=3){try{const c=[...mPts,mPts[0]].map(p=>[p.lng,p.lat]);const a=turf.area(turf.polygon([c]));txt+=` | 📐 ${fmtArea(a)}`;}catch(e){}}
+  document.getElementById('measureInfo').textContent=txt;
+}
+function clearMeasure(){mMarkers.forEach(m=>map.removeLayer(m));mLines.forEach(l=>map.removeLayer(l));mPts=[];mMarkers=[];mLines=[];}
+
+// ── HELPERS ───────────────────────────────────────────────
+function fmtLen(m){return m>=1000?(m/1000).toFixed(3)+' km':m.toFixed(1)+' m';}
+function fmtArea(m2){return m2>=10000?(m2/10000).toFixed(4)+' ha':Math.round(m2).toLocaleString()+' m²';}
+
+map.on('zoomend',()=>document.getElementById('zoomBadge').textContent='Z'+map.getZoom());
+map.on('mousemove',e=>{if(!gpsOn&&window.innerWidth>768)document.getElementById('coordMain').textContent=e.latlng.lat.toFixed(6)+'°N, '+e.latlng.lng.toFixed(6)+'°E';});
+document.getElementById('zoomBadge').textContent='Z'+map.getZoom();
+
+let toastT=null;
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2800);}
+function showLoad(t,p){document.getElementById('loadTitle').textContent=t;document.getElementById('lpBar').style.width=p+'%';document.getElementById('loading').classList.add('show');}
+function hideLoad(){document.getElementById('loading').classList.remove('show');}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+// Drag & drop
+document.body.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();});
+document.body.addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)await handleFile({files:[f],value:''});});
+document.getElementById('infoPanel').addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});
+document.getElementById('layerMenu').addEventListener('click',e=>e.stopPropagation());
+</script>
+</body>
+</html>
